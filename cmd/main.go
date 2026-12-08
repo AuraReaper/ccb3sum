@@ -7,6 +7,7 @@ import (
 	"log"
 	"math/bits"
 	"os"
+	"slices"
 )
 
 const (
@@ -21,6 +22,7 @@ const (
 )
 
 const (
+	NONE                uint32 = 0
 	CHUNK_START         uint32 = 1
 	CHUNK_END           uint32 = 2
 	PARENT              uint32 = 4
@@ -43,23 +45,43 @@ func main() {
 		log.Println("failed to read file")
 	}
 
-	h := []uint32{IV0, IV1, IV2, IV3, IV4, IV5, IV6, IV7}
-	m, b := blockToWords(data)
-	var t uint64 = 0 // chunk index
-
-	output := compress(h, m, t, b, CHUNK_START|CHUNK_END|ROOT)
-	outputDigest := digest(output)
-	fmt.Println(hex.EncodeToString(outputDigest))
+	hashDigest := compress(data)
+	fmt.Println(hashDigest)
 }
 
-func digest(out []uint32) []byte {
-	res := make([]byte, 32)
+func compress(data []byte) string {
+	h := []uint32{IV0, IV1, IV2, IV3, IV4, IV5, IV6, IV7}
+	var output []uint32
+	var t uint64 = 0 // chunk index 0 <= 1024
 
-	for i := range 8 {
-		binary.LittleEndian.PutUint32(res[4*i:], out[i])
+	if len(data) <= 64 {
+		m, b := blockToWords(data)
+		output = compressBlock(h, m, t, b, CHUNK_START|CHUNK_END|ROOT)
+	} else {
+		lastIdx := (len(data)+63)/64 - 1
+		blockIdx := 0
+
+		for block := range slices.Chunk(data, 64) {
+			m, b := blockToWords(block)
+
+			if blockIdx == 0 {
+				output = compressBlock(h, m, t, b, CHUNK_START)
+			} else {
+				copy(h, output[:8])
+				if blockIdx == lastIdx {
+					output = compressBlock(h, m, t, b, CHUNK_END|ROOT)
+					break
+				}
+
+				output = compressBlock(h, m, t, b, NONE)
+			}
+
+			blockIdx++
+		}
 	}
 
-	return res
+	outputDigest := digest(output)
+	return hex.EncodeToString(outputDigest)
 }
 
 func blockToWords(block []byte) (m []uint32, b uint32) {
@@ -75,7 +97,7 @@ func blockToWords(block []byte) (m []uint32, b uint32) {
 	return
 }
 
-func compress(h, m []uint32, t uint64, b, d uint32) []uint32 {
+func compressBlock(h, m []uint32, t uint64, b, d uint32) []uint32 {
 	v := make([]uint32, 16)
 
 	copy(v[:8], h)
@@ -124,4 +146,14 @@ func G(v []uint32, a, b, c, d int, mx, my uint32) {
 	v[d] = bits.RotateLeft32(v[d]^v[a], -8)
 	v[c] = v[c] + v[d]
 	v[b] = bits.RotateLeft32(v[b]^v[c], -7)
+}
+
+func digest(out []uint32) []byte {
+	res := make([]byte, 32)
+
+	for i := range 8 {
+		binary.LittleEndian.PutUint32(res[4*i:], out[i])
+	}
+
+	return res
 }
