@@ -25,20 +25,7 @@ verify: build
 
 # Runs every input_len in test_vectors.json automatically
 verify-all: build
-	@python3 -c 'import json, subprocess, sys; \
-	data = json.load(open(sys.argv[1])); \
-	bin_path = sys.argv[2]; \
-	passed = 0; \
-	for c in data["cases"]: \
-		n = c["input_len"]; \
-		inp = subprocess.check_output(["./make_input", str(n)]); \
-		out = subprocess.check_output([bin_path], input=inp).decode().split()[0]; \
-		exp = c["hash"][:len(out)]; \
-		ok = (out == exp); \
-		passed += ok; \
-		if not ok: \
-			print(f"[FAIL] len={n}\n  Actual:   {out}\n  Expected: {exp}"); \
-	print(f"Passed {passed}/{len(data[\"cases\"])} test vectors (match={str(passed == len(data[\"cases\"])).lower()})")' $(VECTORS) $(BIN)
+	@python3 ./verify_all.py $(VECTORS) $(BIN)
 
 clean:
 	rm -f input_*.bin $(BIN)

@@ -9,6 +9,6 @@
     "request": "launch",
     "mode": "debug",
     "program": "./cmd",
-    "args": ["/Users/yash/Desktop/ccb3sum/bin/input_127.bin"]
+    "args": ["/Users/yash/Desktop/ccb3sum/bin/input_0.bin"]
   }
 ]
